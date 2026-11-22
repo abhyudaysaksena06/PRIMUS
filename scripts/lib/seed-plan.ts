@@ -99,8 +99,8 @@ const DEFAULT_NAME: Record<Track, (code: string) => string> = {
 
 export function buildSeedPlan(o: SeedOptions): SeedPlan {
   if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(o.slug)) throw new Error(`bad event slug: ${o.slug}`);
-  if (!o.rehearsal && o.teamsPerTrack !== 50) throw new Error("the live event has exactly 50 teams per track");
-  if (o.teamsPerTrack < 3 || o.teamsPerTrack > 50) throw new Error("between 3 and 50 teams per track");
+  if (!o.rehearsal && o.teamsPerTrack < 50) throw new Error("a live event needs at least 50 teams per track");
+  if (o.teamsPerTrack < 3 || o.teamsPerTrack > 200) throw new Error("between 3 and 200 teams per track");
   if (o.seedCommitment && !/^[0-9a-f]{64}$/.test(o.seedCommitment)) {
     throw new Error("seed commitment must be a lower-case SHA-256 hex digest");
   }

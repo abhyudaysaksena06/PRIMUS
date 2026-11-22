@@ -43,7 +43,7 @@ and every round's candle has its real wicks.
 | Piece | How |
 | --- | --- |
 | Problem statements | Organisers upload them (suggested 10, cap 5 companies each). |
-| Draft | Product teams ranked by score so far (PRD + Round 2 plans, average); lowest picks first, 20 seconds each; no pick = the least-crowded open statement. |
+| Draft | Product teams ranked by score so far (PRD + Round 2 plans, average); lowest picks first, 20 seconds each; no pick = the least-crowded open statement. Above 60 companies the draft runs in waves (a twentieth of the field at once, capped at ten), so 200 companies finish in about seven minutes rather than 67 (`app.draft_wave`). |
 | Negotiation | The firm posts an asking fee; offers and counters, at most 3 counters each; a fee band (5–20% of the company's cash); binding once accepted; 2 clients per firm. |
 | Solution | `SOLUTION`, 600 words, with the hired firm; judged with the statement as context. |
 | Saturation | Within each statement, rank by score: 1st full tier, 2nd ×0.75, 3rd ×0.5, 4th–5th ×0.25 on positive tiers; negative tiers in full; a statement with one company gets its full tier. |

@@ -51,7 +51,7 @@ describe("seed_event: the live event", () => {
     for (const r of bal.rows) expect(Number(r.zero)).toBe(0);
   });
 
-  test("the live event needs exactly 50 teams per track", async () => {
+  test("a live event needs at least 50 teams per track", async () => {
     const plan = buildSeedPlan({
       slug: "short-live",
       name: "x",
@@ -72,7 +72,7 @@ describe("seed_event: the live event", () => {
     payload.event.is_rehearsal = false;
     await expect(
       as(db.pool, service, (c) => c.query("select public.seed_event($1)", [payload])),
-    ).rejects.toThrow(/exactly 50 teams per track/);
+    ).rejects.toThrow(/at least 50 teams per track/);
   });
 
   test("teams cannot call seed_event or purge_event", async () => {

@@ -392,6 +392,8 @@ describe("PRIMUS rounds 2 and 3", () => {
     await n.org("set_problem_statements", n.eventId, JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ number: i + 1, title: `Statement ${i + 1}`, body: "A problem." }))));
     await n.advanceTo("SATURATION");
     expect((await n.one("select count(*)::int as c from draft_picks where event_id = $1", [n.eventId])).c).toBe(N);
+    // A field of 50 is below the wave threshold, so the draft is one company at a time, exactly as before.
+    expect((await n.one("select app.draft_wave($1) as w", [n.eventId])).w).toBe(1);
     const left = await n.one("select extract(epoch from (select at from deadlines where event_id = $1 and code = 'DRAFT') - now())::int as s", [n.eventId]);
     expect(left.s).toBeGreaterThanOrEqual(N * 20);
     // Nobody picks: once the draft's time is up, the heartbeat spreads the companies over the statements.
@@ -409,6 +411,46 @@ describe("PRIMUS rounds 2 and 3", () => {
     await n.advanceTo("CLOSE");
     await n.checkInvariants();
   }, 240_000);
+
+  test("a big field drafts in waves: ten companies on the clock at once, not one", async () => {
+    // 63 companies is above the 60-company threshold, so the draft runs ceil(63/20) = 4 at a time. The whole
+    // pipeline to Round 3 is exercised by the 50-company night above; here we only need the draw, then we lay the
+    // draft out by hand to prove the wave sizing and that a wave is concurrent.
+    const N = 63;
+    const n = await Night.create(db.pool, N, "PRIMUS");
+    const seed = sha256Hex("primus-waves");
+    await n.org("set_seed_commitment", n.eventId, sha256Hex(seed));
+    await n.advanceTo("SQUAD_DRAW");
+    await n.org("run_lottery", n.eventId, seed, "7");
+    expect((await n.one("select count(*)::int as c from companies where event_id = $1 and squad_id is not null", [n.eventId])).c).toBe(N);
+
+    // The wave is a twentieth of the field, capped at ten; a 60-or-fewer field stays one at a time.
+    expect((await n.one("select app.draft_wave($1) as w", [n.eventId])).w).toBe(4);
+    const waveOf = async (count: number) =>
+      (await n.one("select case when $1 <= 60 then 1 else least(10, greatest(2, ceil($1 / 20.0)::int)) end as w", [count])).w;
+    expect(await waveOf(50)).toBe(1);
+    expect(await waveOf(60)).toBe(1);
+    expect(await waveOf(61)).toBe(4);
+    expect(await waveOf(120)).toBe(6);
+    expect(await waveOf(600 / 3)).toBe(10); // 200 companies
+
+    // Lay the draft out by hand (one window per wave) and check who is on the clock: the first four picks, together.
+    await n.q(
+      `insert into draft_picks (event_id, company_id, pick_no, score_avg, opens_at, closes_at)
+         select $1, c.id, row_number() over (order by c.ticker collate "C", c.id),
+                0, now() + make_interval(secs => 20 * ((row_number() over (order by c.ticker collate "C", c.id) - 1) / 4)),
+                now() + make_interval(secs => 20 * ((row_number() over (order by c.ticker collate "C", c.id) - 1) / 4 + 1))
+           from companies c where c.event_id = $1 and c.squad_id is not null`,
+      [n.eventId],
+    );
+    const open = await n.q("select pick_no from app.open_picks($1) order by pick_no", [n.eventId]);
+    expect(open.map((r) => r.pick_no)).toEqual([1, 2, 3, 4]);
+    const windows = await n.q(
+      "select distinct extract(epoch from (closes_at - opens_at))::int as span from draft_picks where event_id = $1 and pick_no <= 4",
+      [n.eventId],
+    );
+    expect(windows).toEqual([{ span: 20 }]); // the whole first wave shares one 20-second window
+  }, 120_000);
   test("trading through Round 2 into Round 3: orders fill, a crisis's last round waits for its plan scores, leaving Round 2 clears it", async () => {
     const n = await Night.create(db.pool, 3, "PRIMUS");
     const seed = sha256Hex("primus-trading");

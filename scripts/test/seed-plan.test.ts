@@ -66,8 +66,8 @@ describe("seed plan", () => {
     expect(plan.starting_cash_cents).toEqual({ PRODUCT: 0, CONSULTING: 0, FINANCE: 50_000_000 });
   });
 
-  test("the live event must have 50 teams per track; a rehearsal can be smaller and is prefixed X", () => {
-    expect(() => buildSeedPlan({ ...base, teamsPerTrack: 10 })).toThrow(/exactly 50/);
+  test("a live event needs at least 50 teams per track; a rehearsal can be smaller and is prefixed X", () => {
+    expect(() => buildSeedPlan({ ...base, teamsPerTrack: 10 })).toThrow(/at least 50/);
     const plan = buildSeedPlan({ ...base, slug: "rehearsal-1", rehearsal: true, clockSpeed: 10, teamsPerTrack: 4 });
     expect(plan.teams.map((t) => t.code).slice(0, 4)).toEqual(["XP01", "XP02", "XP03", "XP04"]);
     expect(plan.event.clock_speed).toBe(10);
